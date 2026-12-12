@@ -45,10 +45,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # 5. Unit tests — the money/domain suite (currently the placeholder; the real
-      #    test-first money suite lands in Phase 1, ticket T-8).
+      # 5. Unit tests — the money/domain suite (test-first, ticket T-8). Runs WITH
+      #    coverage so the src/domain coverage floor (vitest.config.mts) is enforced:
+      #    if the money rules lose test coverage, this step fails the build.
       - name: Unit tests
-        run: npm run test
+        run: npm run test:coverage
 
       # 6. Build — this is also our TYPE GATE: `next build` fails on any TypeScript
       #    error, and it generates next-env.d.ts itself (which a bare tsc can't rely

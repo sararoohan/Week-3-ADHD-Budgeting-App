@@ -42,6 +42,13 @@ work, nothing is silently dropped, and the board stays honest.
 1. **CI is layered.** Phase 0 CI runs lint, unit tests, and the `next build` type gate on every PR
    (done — T-2, ADR-0016). The runtime gates — Playwright, axe, Lighthouse — are added to CI **when
    there are real screens to check**, as their owning tickets are built.
+   - *Added 2026-12-12 (Phase 1, pointer only — no decision changed):* the lean pipeline gained two
+     **static** gates for the pure money/domain module — a **coverage floor on `src/domain/**`**
+     (`@vitest/coverage-v8`, run in CI via `npm run test:coverage`) and a **purity + determinism
+     ESLint override** (bans React/Next/Supabase/MUI imports and `new Date()`/`Date.now()`/`Date.UTC()`
+     in `src/domain`). These make the DoD's "money rules have unit tests" and the ADR-0011/ADR-0027
+     invariants *enforced*, not merely conventional. Cheap tooling, consistent with this ADR's layered
+     policy — no separate ADR.
 2. **Each runtime gate is owned by its existing quality ticket:** axe accessibility → **T-9**,
    Lighthouse speed → **T-10**, Playwright phone/desktop projects → **T-11**. **No new tickets** are
    created for deferred gates; a new ticket is created only if a deferred item has *no* existing owner.
