@@ -163,6 +163,10 @@ export default function SetupForm() {
         <Typography color="text.secondary">
           Three quick things and you&rsquo;re done. Nothing&rsquo;s locked in — adjust anytime.
         </Typography>
+        <Typography color="text.secondary" variant="body2">
+          No bank linking here — this version never connects to your accounts. You type in the
+          amounts yourself, so nothing is ever taken from your bank.
+        </Typography>
       </Stack>
 
       <Box component="form" onSubmit={handleSubmit} noValidate>

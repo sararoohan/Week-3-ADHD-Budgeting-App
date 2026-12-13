@@ -89,3 +89,11 @@ Project-specific instructions. These add to the global `~/.claude/CLAUDE.md`.
 - When you add or change a docs/ file, add or update a one-line "Source:" at the top of that
   file, and update the docs/README.md table. Keep private/internal spec links out of this
   public repo.
+
+## Decision log & session wrap-up
+- This repo keeps a **decision log** at `docs/decision-log.md` for **product, UX/UI, strategy and
+  process** decisions and the reasoning behind them. Technical/architecture decisions still go to
+  `docs/adr/` as ADRs — the decision log complements the ADRs, it does not duplicate them.
+- At **every session wrap-up (`/wrap`)**, update `docs/decision-log.md` with any such decisions made
+  that session (newest first, dated, cross-linking an ADR for any technical angle). Keep it current —
+  it is the "why" record behind the build, used for the portfolio case study.

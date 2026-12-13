@@ -20,6 +20,7 @@ _Maintaining this: when you add or change a file in docs/, update that file's to
 | design-guidelines.md | Research Foundation Report — Sections 6–9 (ADHD accessibility & design) |
 | architecture.md | Technical Architecture spec — System Architecture Decisions (ADRs) & Database Architecture |
 | adr/*.md | Technical Architecture spec — System Architecture Decisions (ADRs), Tool Selection; plus Build Plan — Decision Log, and the Vision & Scope and Audience Segmentation Decision Logs |
+| decision-log.md | Repo-native (not from a spec) — product / UX / strategy / process decisions + rationale; complements the technical ADRs |
 | mvp1-scope.md | Release Vision and Scope; Epics, Features and Tasks |
 | money-rules.md | Technical Architecture spec — Database Architecture (integrity rules); Requirements spec — Task-level Requirements; plus Research Foundation Report |
 | non-functional-requirements.md | Requirements spec — Non-functional Requirements |
