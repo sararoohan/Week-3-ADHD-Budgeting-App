@@ -38,6 +38,7 @@ erDiagram
         int opening_balance_cents "negative allowed"
         int flex_buffer_cents ">= 0"
         date last_active_date
+        timestamptz onboarded_at "null until setup done"
         timestamptz created_at
         timestamptz updated_at
     }

@@ -30,6 +30,17 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
+  // First-run gate: anyone who hasn't finished setup is sent there first. (Slice 2 will turn
+  // this dashboard into the live safe-to-spend view; for now it stays the signed-in landing.)
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("onboarded_at")
+    .eq("id", user.id)
+    .single();
+  if (!profile?.onboarded_at) {
+    redirect("/setup");
+  }
+
   // Google shares the person's name and picture; fall back to email if missing.
   const fullName = user.user_metadata?.full_name as string | undefined;
   const avatarUrl = user.user_metadata?.avatar_url as string | undefined;

@@ -72,6 +72,7 @@ only the owner (the signed-in user whose `user_id` matches the row). The one spe
 | opening_balance_cents | integer | Yes (default 0) | Money on hand captured at first-run setup. **Negative allowed** (an overdrawn start); no `> 0` check, because it is a balance, not an entry amount. |
 | flex_buffer_cents | integer | Yes (default 0) | Optional cushion kept out of safe-to-spend. `CHECK (flex_buffer_cents >= 0)`. |
 | last_active_date | date | No | Powers the gentle "welcome back" re-entry. |
+| onboarded_at | timestamptz | No | When first-run setup was completed (`null` = not yet). Routes a brand-new user to setup and everyone else to the dashboard. A recorded fact, not a calculated value, so it is stored (ADR-0010 only bars *calculated* values). |
 | created_at / updated_at | timestamptz | Yes / No | Standard timestamps. |
 
 **Who can see it?** Only the owner. **Who can add, change, or delete it?** Only the owner.
@@ -309,7 +310,10 @@ Submission Template.
 
 - [ ] **Every change to the database is saved as a SQL migration file** in `supabase/migrations/`
       (ADR-0022: Supabase CLI migrations — versioned and rebuildable).
-- [ ] **Each migration's name says what it does** — e.g. the first is
+- [ ] **Each migration's name says what it does** — in order:
       `<timestamp>_initial_schema.sql` (create all 10 tables, constraints, RLS policies, and
-      `user_id` indexes), followed by `<timestamp>_grant_table_privileges.sql` (grant table DML to
-      the `authenticated` and `service_role` roles — the GRANT layer beneath RLS, ADR-0023).
+      `user_id` indexes), `<timestamp>_grant_table_privileges.sql` (grant table DML to
+      the `authenticated` and `service_role` roles — the GRANT layer beneath RLS, ADR-0023),
+      `<timestamp>_create_profile_on_signup.sql` (auto-create a `profiles` row for each new account
+      via a trigger, ADR-0025), and `<timestamp>_add_profile_onboarded_at.sql` (add the
+      `profiles.onboarded_at` column that marks first-run setup complete).
