@@ -24,6 +24,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { dollarsToCents } from "@/lib/money";
 import { completeSetup, type SetupInput } from "./actions";
+import WhatChanges from "./WhatChanges";
 import type { Frequency } from "@/domain/money";
 
 type FreqOption = { value: Frequency; label: string };
@@ -182,7 +183,7 @@ export default function SetupForm() {
               onChange={(e) => setOpeningBalance(e.target.value)}
               inputMode="decimal"
               placeholder="0.00"
-              helperText="What&rsquo;s in your account today. If you&rsquo;re overdrawn, put a minus sign first, like -50. Leave blank for nothing."
+              helperText="What&rsquo;s in your account today &mdash; check your bank app or wallet. If you&rsquo;re overdrawn, put a minus sign first, like -50. Leave blank for nothing."
               fullWidth
               slotProps={{
                 input: {
@@ -190,6 +191,11 @@ export default function SetupForm() {
                 },
               }}
             />
+            {/* FR-37 AC1: explain in one plain sentence how this number changes safe-to-spend. */}
+            <WhatChanges>
+              Your starting point. Safe-to-spend begins from the money you have now, then adds
+              income that&rsquo;s arrived and subtracts what you&rsquo;ve spent.
+            </WhatChanges>
           </Stack>
 
           {/* 2 — Income */}
@@ -209,6 +215,7 @@ export default function SetupForm() {
               placeholder="0.00"
               required
               fullWidth
+              helperText="From your pay stub or bank app."
               slotProps={{
                 input: {
                   startAdornment: <InputAdornment position="start">$</InputAdornment>,
@@ -238,6 +245,11 @@ export default function SetupForm() {
               helperText="The next day your pay lands."
               slotProps={{ inputLabel: { shrink: true } }}
             />
+            {/* FR-3 AC6: one plain sentence on how income changes safe-to-spend. */}
+            <WhatChanges>
+              This tells the app how much is coming and when, so safe-to-spend knows what
+              you&rsquo;ll have before your next pay.
+            </WhatChanges>
           </Stack>
 
           {/* 3 — Bills */}
@@ -334,6 +346,11 @@ export default function SetupForm() {
                 Add another bill
               </Button>
             </Box>
+            {/* FR-3 AC6: one plain sentence on how bills change safe-to-spend. */}
+            <WhatChanges>
+              Each bill gets set aside from safe-to-spend before it&rsquo;s due, so the money&rsquo;s
+              there when you need it.
+            </WhatChanges>
           </Stack>
 
           {error && (
