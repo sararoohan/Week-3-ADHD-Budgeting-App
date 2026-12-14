@@ -74,3 +74,41 @@ describe("fail loud on bad data", () => {
     ).toThrow(/unknown bill/);
   });
 });
+
+describe("bills set-aside breakdown (FR-6)", () => {
+  const monthly = { frequency: "monthly" as const, anchorDate: "2026-06-30" };
+
+  it("lists each unpaid occurrence due before payday, and the lines sum to the total", () => {
+    const result = computeSafeToSpend(
+      input({
+        asOfDate: "2026-06-15",
+        depositSchedule: monthly, // next payday 2026-06-30
+        bills: [
+          { id: "rent", amountCents: 80_000, frequency: "monthly", anchorDate: "2026-06-20" },
+          { id: "phone", amountCents: 4_500, frequency: "monthly", anchorDate: "2026-07-01" }, // after payday
+        ],
+      }),
+    );
+    expect(result.nextPayday).toBe("2026-06-30");
+    expect(result.billsSetAside).toEqual([
+      { billId: "rent", dueDate: "2026-06-20", amountCents: 80_000 },
+    ]);
+    const linesTotal = result.billsSetAside.reduce((sum, b) => sum + b.amountCents, 0);
+    expect(linesTotal).toBe(result.billsDueBeforePaydayCents);
+  });
+
+  it("excludes an occurrence that has already been paid", () => {
+    const result = computeSafeToSpend(
+      input({
+        asOfDate: "2026-06-15",
+        depositSchedule: monthly,
+        bills: [
+          { id: "rent", amountCents: 80_000, frequency: "monthly", anchorDate: "2026-06-20" },
+        ],
+        billPayments: [{ billId: "rent", dueDate: "2026-06-20" }],
+      }),
+    );
+    expect(result.billsSetAside).toEqual([]);
+    expect(result.billsDueBeforePaydayCents).toBe(0);
+  });
+});

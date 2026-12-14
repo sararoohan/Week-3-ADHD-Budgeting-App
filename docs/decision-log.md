@@ -19,6 +19,28 @@ case study), not just the final state.
 
 ## Decisions (newest first)
 
+### 2026-12-14 — Safe-to-spend is payday-anchored for MVP #1; irregular-income + comprehension flagged
+- **Category:** product / UX / scope
+- **Decision:** MVP #1 safe-to-spend stays **payday-anchored** — one number "until the next payday" — and
+  income is **required at setup**. Supporting **irregular / no-regular income** is explicitly **out of MVP #1**
+  and tracked as its own design problem (new card **FR-39**). The dashboard's "no income" state is a
+  defensive placeholder (not reachable while setup requires income).
+- **Why / open questions** (surfaced while building the FR-5/6 dashboard, 2026-12-14):
+  - The model **assumes a pay cycle.** Many in the audience (gig / irregular earners) have no set payday;
+    defaulting to "add your income" — or treating its absence as an error — can read as "you're doing it
+    wrong," against the **no-shame** principle. Needs a deliberate design ("what does *safe to spend* mean
+    with no payday?"), not a quick patch → FR-39.
+  - **"Until payday" may not be intuitive** for users who don't think in pay cycles or balance a bank account
+    in their head. Logged as an **assumption to validate** with real users (co-design), per the design
+    guidelines' honesty note.
+  - The **"over until payday" state is the model working as intended** — it warns when bills due *before*
+    payday exceed money on hand (exactly the "payday comes after the bills" case). **Prevention** (an early
+    heads-up when a bill can't be covered — FR-18; the impulse pause; "ways forward" on the over screen —
+    6.2.4) lives in **later-phase features**, not the over screen itself; the over screen is the honest
+    safety net when it still happens.
+- **Scope outcome:** FR-5/6 ship payday-anchored now; FR-39 carries the irregular-income design, paired with
+  the deferred FR-3 skip-income path and FR-4 ("record money coming in, *optionally* scheduled").
+
 ### 2026-12-13 — Sign-up notice trimmed to one line
 - **Category:** UX / product / scope
 - **Decision:** FR-1's four-line sign-up notice → **one in-product line, "not financial advice."**

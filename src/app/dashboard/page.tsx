@@ -1,37 +1,31 @@
-// The protected dashboard. This is a SERVER component: it runs on the server
-// before the page is sent to the browser.
+// The protected dashboard — the live safe-to-spend view (FR-5, FR-6).
 //
-// Plain-language version: the guard checks your wristband. No wristband -> you're
-// sent to the login page. Valid wristband -> you see your dashboard and a Sign
-// out button.
+// This is a SERVER component: the guard and the money calculation both run on the server, from
+// stored data, never from values the browser sends (CLAUDE.md trust boundary). The money module
+// returns the number AND the per-bill set-aside lines together, so the breakdown can't disagree
+// with the amount (FR-6 TA-3). This file is the data/auth boundary; SafeToSpendView does the view.
 
 import { redirect } from "next/navigation";
-import {
-  Avatar,
-  Box,
-  Button,
-  Container,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { createClient } from "@/lib/supabase/server";
+import { loadSafeToSpendInput, loadBillNamesById } from "@/data/safe-to-spend";
+import { computeSafeToSpend } from "@/domain/money";
+import { dashboardHeadline } from "./headline";
+import { SafeToSpendView } from "./SafeToSpendView";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  // getUser() re-checks with Supabase that the login is real (more trustworthy
-  // than just reading the cookie). If there's no valid user, send them to login.
+  // getUser() re-checks with Supabase that the login is real. No valid user -> login.
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
   if (!user) {
     redirect("/login");
   }
 
-  // First-run gate: anyone who hasn't finished setup is sent there first. (Slice 2 will turn
-  // this dashboard into the live safe-to-spend view; for now it stays the signed-in landing.)
+  // First-run gate: anyone who hasn't finished setup is sent there first.
   const { data: profile } = await supabase
     .from("profiles")
     .select("onboarded_at")
@@ -41,13 +35,22 @@ export default async function DashboardPage() {
     redirect("/setup");
   }
 
-  // Google shares the person's name and picture; fall back to email if missing.
-  const fullName = user.user_metadata?.full_name as string | undefined;
-  const avatarUrl = user.user_metadata?.avatar_url as string | undefined;
-  const displayName = fullName ?? user.email;
+  // Compute safe-to-spend on the server from stored data.
+  const input = await loadSafeToSpendInput(supabase);
+  const result = computeSafeToSpend(input);
+  const billNames = await loadBillNamesById(supabase);
+  const headline = dashboardHeadline(result);
 
-  // A SERVER ACTION: runs on the server (so it can clear the httpOnly cookie),
-  // then redirects to the login page.
+  const firstName = ((user.user_metadata?.full_name as string | undefined) ?? "")
+    .trim()
+    .split(" ")[0];
+
+  const setAside = result.billsSetAside.map((bill) => ({
+    name: billNames.get(bill.billId) ?? "A bill",
+    amountCents: bill.amountCents,
+  }));
+
+  // SERVER ACTION: clears the httpOnly cookie, then redirects to login.
   async function signOut() {
     "use server";
     const supabase = await createClient();
@@ -57,39 +60,33 @@ export default async function DashboardPage() {
 
   return (
     <Container maxWidth="sm">
-      <Box
-        sx={{
-          minHeight: "100dvh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          px: 2,
-        }}
-      >
-        <Stack spacing={3} sx={{ alignItems: "center", textAlign: "center" }}>
-          {avatarUrl ? (
-            <Avatar
-              src={avatarUrl}
-              alt=""
-              sx={{ width: 72, height: 72 }}
-            />
-          ) : null}
-
-          <Typography variant="h4" component="h1">
-            You&rsquo;re signed in 🎉
-          </Typography>
-
-          <Typography color="text.secondary">
-            Signed in as {displayName}
-            {fullName ? ` (${user.email})` : null}
-          </Typography>
-
+      <Box sx={{ minHeight: "100dvh", py: { xs: 5, sm: 8 }, px: 2 }}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "center",
+            mb: { xs: 5, sm: 7 },
+          }}
+        >
+          <Typography color="text.secondary">{firstName ? `Hi, ${firstName}` : "Hi"}</Typography>
           <form action={signOut}>
-            <Button type="submit" variant="outlined" startIcon={<LogoutIcon />}>
+            <Button type="submit" size="small" color="inherit" startIcon={<LogoutIcon />}>
               Sign out
             </Button>
           </form>
         </Stack>
+
+        <SafeToSpendView
+          headline={headline}
+          availableNowCents={result.availableNowCents}
+          openingBalanceCents={result.openingBalanceCents}
+          moneyInArrivedCents={result.moneyInArrivedCents}
+          netSpendingCents={result.netSpendingCents}
+          billsDueBeforePaydayCents={result.billsDueBeforePaydayCents}
+          safeToSpendCents={result.safeToSpendCents}
+          setAside={setAside}
+        />
       </Box>
     </Container>
   );

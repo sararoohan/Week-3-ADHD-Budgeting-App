@@ -78,8 +78,22 @@ export interface SafeToSpendInput {
   asOfDate: CalendarDate;
 }
 
+/**
+ * One unpaid bill occurrence that is set aside before the next payday (FR-6). Every entry here
+ * is already counted in `billsDueBeforePaydayCents` — the total is the sum of these lines, so the
+ * breakdown and the number come from one computation and can never disagree.
+ */
+export interface BillSetAside {
+  billId: string;
+  dueDate: CalendarDate;
+  amountCents: number;
+}
+
 /** The result of the safe-to-spend calculation (ADR-0013). All amounts are whole cents. */
 export interface SafeToSpendResult {
+  /** The stored opening balance this was computed from, echoed back so the breakdown can show it
+   *  without re-deriving it from the other totals. */
+  openingBalanceCents: number;
   /** opening balance + money in arrived − net spending. */
   availableNowCents: number;
   /** available now − unpaid bills due before next payday − flex buffer. May be negative (a shortfall). */
@@ -88,6 +102,8 @@ export interface SafeToSpendResult {
   nextPayday: CalendarDate | null;
   /** Total of every unpaid bill occurrence due before nextPayday, including overdue ones. */
   billsDueBeforePaydayCents: number;
+  /** Each unpaid bill occurrence that makes up `billsDueBeforePaydayCents` (FR-6 breakdown). */
+  billsSetAside: BillSetAside[];
   /** purchases + paid bills − money back (ADR-0013). */
   netSpendingCents: number;
   /** Total money in that has actually arrived (ADR-0020). */
