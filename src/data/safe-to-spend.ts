@@ -204,3 +204,33 @@ export async function loadSafeToSpendInput(
     asOfDate,
   };
 }
+
+/**
+ * Bill id → display name for the signed-in user. The safe-to-spend result identifies set-aside
+ * bills by id only (the money module is name-blind by design); the dashboard uses this map to
+ * label each line in the breakdown (FR-6). RLS scopes the query to the owner; the explicit
+ * user_id filter is defense-in-depth on the server-verified id, never a browser value.
+ */
+export async function loadBillNamesById(
+  supabase: ServerSupabaseClient,
+): Promise<Map<string, string>> {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    throw new Error("loadBillNamesById: no authenticated user");
+  }
+
+  const { data, error } = await supabase
+    .from("bills")
+    .select("id, name")
+    .eq("user_id", user.id);
+  if (error) {
+    throw new Error(`loadBillNamesById: could not load bill names (${error.message})`);
+  }
+
+  return new Map(
+    ((data ?? []) as { id: string; name: string }[]).map((b) => [b.id, b.name]),
+  );
+}

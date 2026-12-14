@@ -75,7 +75,9 @@ export function computeSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
   const payday = nextPayday(depositSchedule, asOfDate);
 
   // Only a scheduled payday defines the window; with none, nothing is set aside (ADR-0020).
-  let billsDueBeforePaydayCents = 0;
+  // Collect each unpaid occurrence so the total and the per-bill breakdown (FR-6) come from one
+  // pass and can never disagree — the total is simply the sum of these very lines.
+  const billsSetAside: { billId: string; dueDate: string; amountCents: number }[] = [];
   if (payday !== null) {
     const paidOccurrences = new Set(billPayments.map((p) => `${p.billId}|${p.dueDate}`));
     for (const bill of bills) {
@@ -83,19 +85,22 @@ export function computeSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
       const dueDates = occurrencesInRange(bill, bill.anchorDate, payday);
       for (const dueDate of dueDates) {
         if (!paidOccurrences.has(`${bill.id}|${dueDate}`)) {
-          billsDueBeforePaydayCents += bill.amountCents;
+          billsSetAside.push({ billId: bill.id, dueDate, amountCents: bill.amountCents });
         }
       }
     }
   }
 
+  const billsDueBeforePaydayCents = sumCents(billsSetAside.map((b) => b.amountCents));
   const safeToSpendCents = availableNowCents - billsDueBeforePaydayCents - flexBufferCents;
 
   return {
+    openingBalanceCents,
     availableNowCents,
     safeToSpendCents,
     nextPayday: payday,
     billsDueBeforePaydayCents,
+    billsSetAside,
     netSpendingCents,
     moneyInArrivedCents,
   };
