@@ -13,6 +13,7 @@ import { loadSafeToSpendInput, loadBillNamesById } from "@/data/safe-to-spend";
 import { computeSafeToSpend } from "@/domain/money";
 import { dashboardHeadline } from "./headline";
 import { SafeToSpendView } from "./SafeToSpendView";
+import AddPurchase from "./AddPurchase";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -87,6 +88,11 @@ export default async function DashboardPage() {
           safeToSpendCents={result.safeToSpendCents}
           setAside={setAside}
         />
+
+        {/* FR-10a: log a purchase in seconds — one tap, reachable from the main screen. */}
+        <Box sx={{ mt: { xs: 4, sm: 5 } }}>
+          <AddPurchase />
+        </Box>
       </Box>
     </Container>
   );

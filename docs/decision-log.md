@@ -19,6 +19,18 @@ case study), not just the final state.
 
 ## Decisions (newest first)
 
+### 2026-12-14 — FR-10 split: ship "add a purchase" now (FR-10a), defer category to FR-10b
+- **Category:** product / scope
+- **Decision:** Build **FR-10a (Add a purchase)** with amount (required), date (defaults to today),
+  and an optional free-text note — and **defer the category field** to a new card **FR-10b
+  (Categorize a purchase)**. The `spending_entries.category` column already exists, so no migration is
+  needed when FR-10b is built.
+- **Why:** MVP #1 has no category *system* — no fixed category list, no grouping, no spend-by-category
+  view — for the field to feed. Collecting a raw category now would store data nothing uses and add
+  input friction to the app's fastest, most-repeated action. Note-only keeps "log a purchase in
+  seconds" genuinely fast; category lands when there's a feature that reads it (pairs naturally with
+  FR-34, edit a spending entry). Lens: *truly necessary for MVP to work and be useful?* — category is not.
+
 ### 2026-12-14 — Safe-to-spend is payday-anchored for MVP #1; irregular-income + comprehension flagged
 - **Category:** product / UX / scope
 - **Decision:** MVP #1 safe-to-spend stays **payday-anchored** — one number "until the next payday" — and
