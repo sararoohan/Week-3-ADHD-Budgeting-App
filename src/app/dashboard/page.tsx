@@ -10,9 +10,11 @@ import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { createClient } from "@/lib/supabase/server";
 import { loadSafeToSpendInput, loadBillNamesById } from "@/data/safe-to-spend";
+import { loadPendingPayArrival } from "@/data/pay-arrival";
 import { computeSafeToSpend } from "@/domain/money";
 import { dashboardHeadline } from "./headline";
 import { SafeToSpendView } from "./SafeToSpendView";
+import PayArrivalPrompt from "./PayArrivalPrompt";
 import AddPurchase from "./AddPurchase";
 
 export default async function DashboardPage() {
@@ -36,10 +38,17 @@ export default async function DashboardPage() {
     redirect("/setup");
   }
 
-  // Compute safe-to-spend on the server from stored data.
+  // Compute safe-to-spend on the server from stored data. The bill names and the FR-7 pay-arrival
+  // check don't depend on the safe-to-spend result, so load them alongside it rather than in a
+  // waterfall. We reuse `input.asOfDate` for the pay-arrival check so it doesn't re-load the profile.
   const input = await loadSafeToSpendInput(supabase);
+  const [billNames, pendingPay] = await Promise.all([
+    loadBillNamesById(supabase),
+    // FR-7: is a payday waiting for its pay to be recorded? If so, the dashboard shows one calm
+    // "Did your pay arrive?" next step (ADR-0028). Null when pay is recorded or no payday has arrived.
+    loadPendingPayArrival(supabase, input.asOfDate),
+  ]);
   const result = computeSafeToSpend(input);
-  const billNames = await loadBillNamesById(supabase);
   const headline = dashboardHeadline(result);
 
   const firstName = ((user.user_metadata?.full_name as string | undefined) ?? "")
@@ -88,6 +97,16 @@ export default async function DashboardPage() {
           safeToSpendCents={result.safeToSpendCents}
           setAside={setAside}
         />
+
+        {/* FR-7: the one next step — confirm expected pay that's waiting to be counted (ADR-0028). */}
+        {pendingPay && (
+          <Box sx={{ mt: { xs: 4, sm: 5 } }}>
+            <PayArrivalPrompt
+              paydayDate={pendingPay.paydayDate}
+              expectedAmountCents={pendingPay.expectedAmountCents}
+            />
+          </Box>
+        )}
 
         {/* FR-10a: log a purchase in seconds — one tap, reachable from the main screen. */}
         <Box sx={{ mt: { xs: 4, sm: 5 } }}>

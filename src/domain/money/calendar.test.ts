@@ -13,6 +13,7 @@ import {
   addDays,
   addMonthsClamped,
   nextPayday,
+  mostRecentPaydayOnOrBefore,
   occurrencesInRange,
 } from "./calendar";
 
@@ -125,6 +126,55 @@ describe("nextPayday (next occurrence strictly after asOf)", () => {
 
   it("returns null for a one_time schedule — only a recurring deposit sets a payday (ADR-0020)", () => {
     expect(nextPayday({ frequency: "one_time", anchorDate: "2026-12-01" }, "2026-11-01")).toBeNull();
+  });
+});
+
+describe("mostRecentPaydayOnOrBefore (latest occurrence on or before asOf)", () => {
+  it("includes a payday that falls exactly on asOf (inclusive)", () => {
+    // The payday is today — it has 'arrived' as a scheduled date, so it is the one we ask about.
+    expect(
+      mostRecentPaydayOnOrBefore({ frequency: "monthly", anchorDate: "2026-11-27" }, "2026-11-27"),
+    ).toBe("2026-11-27");
+  });
+
+  it("returns the latest past payday, not an earlier one (biweekly)", () => {
+    // Jan 1, 15, 29, Feb 12 → on Feb 1 the most recent is Jan 29, not Jan 15.
+    expect(
+      mostRecentPaydayOnOrBefore({ frequency: "biweekly", anchorDate: "2026-01-01" }, "2026-02-01"),
+    ).toBe("2026-01-29");
+  });
+
+  it("monthly, clamped at month end", () => {
+    // Anchored on the 31st: Feb clamps to the 28th; on Mar 15 the most recent is Feb 28.
+    expect(
+      mostRecentPaydayOnOrBefore({ frequency: "monthly", anchorDate: "2026-01-31" }, "2026-03-15"),
+    ).toBe("2026-02-28");
+  });
+
+  it("twice a month (semimonthly) picks the nearer of the two days", () => {
+    expect(
+      mostRecentPaydayOnOrBefore(
+        { frequency: "semimonthly", anchorDate: "2026-01-01", secondDay: 15 },
+        "2026-01-20",
+      ),
+    ).toBe("2026-01-15"); // Jan 1, 15, Feb 1… → latest on/before Jan 20 is Jan 15
+  });
+
+  it("returns null when the first payday is still in the future", () => {
+    // asOf is before the anchor — no payday has happened yet, so nothing is waiting.
+    expect(
+      mostRecentPaydayOnOrBefore({ frequency: "monthly", anchorDate: "2026-11-27" }, "2026-11-10"),
+    ).toBeNull();
+  });
+
+  it("returns null when there is no schedule", () => {
+    expect(mostRecentPaydayOnOrBefore(null, "2026-06-15")).toBeNull();
+  });
+
+  it("returns null for a one_time schedule — only a recurring deposit sets a payday (ADR-0020)", () => {
+    expect(
+      mostRecentPaydayOnOrBefore({ frequency: "one_time", anchorDate: "2026-11-01" }, "2026-12-01"),
+    ).toBeNull();
   });
 });
 

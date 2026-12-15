@@ -9,6 +9,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { validatePurchase, type PurchaseDraft } from "./add-purchase";
+import { validateConfirmedAmount } from "./confirm-pay";
+import { loadPendingPayArrival } from "@/data/pay-arrival";
 
 export type AddPurchaseResult = { ok: true; id: string } | { ok: false; error: string };
 
@@ -72,6 +74,63 @@ export async function undoPurchase(id: string): Promise<{ ok: boolean }> {
     .eq("user_id", user.id)
     .eq("type", "purchase"); // only ever undo a purchase, never a refund or other entry kind
   if (error) return { ok: false };
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export type ConfirmPayResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Confirm that expected pay arrived (FR-7). The browser sends only the amount (the expected value,
+ * or an edited one — e.g. a smaller paycheck); it is re-validated here (TA-5). The PAYDAY is
+ * recomputed on the server from the schedule — never trusted from the browser — by re-deriving the
+ * waiting payday (ADR-0028). We then insert one `deposits` row linked to the income schedule, dated
+ * at that payday, and revalidate the dashboard so safe-to-spend reflects it at once (TA-2).
+ *
+ * Recording a payday is idempotent end to end: the load-pending check skips the common repeat (the
+ * payday is no longer waiting once a deposit exists), and the partial unique index on
+ * (schedule_id, deposit_date) is the backstop for a concurrent double-confirm (two devices at once)
+ * that could slip past the check — its unique violation is treated below as "already recorded", so
+ * a paycheck is never counted twice.
+ */
+export async function confirmPayArrival(draft: { amountCents: number }): Promise<ConfirmPayResult> {
+  const check = validateConfirmedAmount(draft);
+  if (!check.ok) return { ok: false, error: check.error };
+  const { amountCents } = check.value;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return { ok: false, error: "Your session ended. Please sign in again." };
+  }
+
+  // Server-side source of truth for WHICH payday this records — the browser never supplies the date.
+  const pending = await loadPendingPayArrival(supabase);
+  if (!pending) {
+    // Nothing is waiting (already recorded, or no payday yet). Nothing to do; keep the view fresh.
+    revalidatePath("/dashboard");
+    return { ok: true };
+  }
+
+  const { error } = await supabase.from("deposits").insert({
+    user_id: user.id,
+    schedule_id: pending.scheduleId,
+    amount_cents: amountCents,
+    deposit_date: pending.paydayDate,
+  });
+  if (error) {
+    // 23505 = unique violation: a concurrent confirm already recorded this payday. The pay IS in,
+    // so this is success, not a failure — don't write a second row, just refresh the view.
+    if (error.code === "23505") {
+      revalidatePath("/dashboard");
+      return { ok: true };
+    }
+    return { ok: false, error: "We couldn't save that. Nothing was lost — please try again." };
+  }
 
   revalidatePath("/dashboard");
   return { ok: true };
