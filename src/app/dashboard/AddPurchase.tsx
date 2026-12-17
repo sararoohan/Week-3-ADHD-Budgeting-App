@@ -23,6 +23,7 @@ import {
   TextField,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import { visuallyHidden } from "@mui/utils";
 import { dollarsToCents, formatCents } from "@/lib/money";
 import { addPurchase, undoPurchase } from "./actions";
 import { MAX_NOTE_LEN } from "./add-purchase";
@@ -181,8 +182,10 @@ export default function AddPurchase() {
         </Box>
       </Dialog>
 
-      {/* Confirmation with Undo. role="status" makes a screen reader announce it politely, and the
-          Undo button is keyboard-reachable (FR-10a AC5 + the per-ticket a11y check). */}
+      {/* Confirmation with Undo. role="status" makes a screen reader announce it politely. The
+          announcement also names Undo (visually-hidden text) so assistive-tech users know it's
+          there to act on; MUI pauses the auto-hide timer on hover/focus, giving time to reach it.
+          The Undo button itself is keyboard-reachable (FR-10a AC5 + the per-ticket a11y check). */}
       <Snackbar
         open={lastAdded !== null}
         autoHideDuration={6000}
@@ -190,7 +193,19 @@ export default function AddPurchase() {
           if (reason === "clickaway") return;
           setLastAdded(null);
         }}
-        message={lastAdded ? `Added ${formatCents(lastAdded.amountCents)}` : ""}
+        message={
+          lastAdded ? (
+            <>
+              Added {formatCents(lastAdded.amountCents)}
+              <Box component="span" sx={visuallyHidden}>
+                {" "}
+                — press Undo to remove it
+              </Box>
+            </>
+          ) : (
+            ""
+          )
+        }
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
         slotProps={{ content: { role: "status", "aria-live": "polite" } }}
         action={
