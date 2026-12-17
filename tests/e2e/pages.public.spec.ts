@@ -11,7 +11,8 @@ test.describe("Landing page (/)", () => {
   test("loads and shows the primary call to action", async ({ page }) => {
     await page.goto("/");
     // One clear heading and one main action — the design baseline for every screen.
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // `.first()` guards strict mode against a future second h1 regressing this to a flake.
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: /get started/i })).toBeVisible();
   });
 

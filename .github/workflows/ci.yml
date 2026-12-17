@@ -98,6 +98,11 @@ jobs:
 
       # Build once; the Playwright config starts the production server (`next start`)
       # against this build in CI (realistic behavior, not the dev server).
+      #
+      # Deferred CI-tuning (post-launch, non-blocking): this rebuilds what the
+      # lint/test/build job already built, and the Playwright browser re-downloads each
+      # run. A later pass can share the build as an artifact and cache
+      # ~/.cache/ms-playwright to shave minutes. Left out now to keep this PR lean.
       - name: Build
         run: npm run build
 
