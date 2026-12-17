@@ -13,7 +13,7 @@ import {
   Box,
   Button,
   Container,
-  IconButton,
+  FormLabel,
   InputAdornment,
   MenuItem,
   Stack,
@@ -268,8 +268,8 @@ export default function SetupForm() {
                   key={bill.key}
                   spacing={2}
                   component="fieldset"
+                  aria-labelledby={`bill-${index}-label`}
                   sx={{
-                    position: "relative",
                     m: 0,
                     p: 2,
                     border: 1,
@@ -277,23 +277,35 @@ export default function SetupForm() {
                     borderRadius: 2,
                   }}
                 >
-                  {/* Text-only legend names the group; the remove control is a sibling, not
-                      nested in the legend, so assistive tech traverses it in normal flow. */}
-                  <Box component="legend" sx={{ px: 0.5 }}>
-                    <Typography variant="body2" color="text.secondary">
+                  {/* Header row: the group's name and its remove control share one line, so no
+                      vertical space is wasted and the remove button never overlaps a field (a
+                      narrow-width issue found in the T-9 a11y pass). The name uses MUI's FormLabel
+                      (its native group-label styling — body1, text.secondary); aria-labelledby
+                      points the fieldset at it so assistive tech names the group without a separate
+                      <legend> row. component="span" keeps it a plain referenced label, and the
+                      remove button is a sibling, never nested in the label. */}
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <FormLabel id={`bill-${index}-label`} component="span">
                       Bill {index + 1}
-                    </Typography>
+                    </FormLabel>
+                    {bills.length > 1 && (
+                      <Button
+                        size="small"
+                        color="inherit"
+                        onClick={() => removeBill(bill.key)}
+                        startIcon={<DeleteIcon fontSize="small" />}
+                        aria-label={`Remove bill ${index + 1}`}
+                      >
+                        Remove
+                      </Button>
+                    )}
                   </Box>
-                  {bills.length > 1 && (
-                    <IconButton
-                      size="small"
-                      onClick={() => removeBill(bill.key)}
-                      aria-label={`Remove bill ${index + 1}`}
-                      sx={{ position: "absolute", top: 8, right: 8 }}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  )}
                   <TextField
                     label="Name"
                     value={bill.name}
