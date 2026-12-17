@@ -76,7 +76,9 @@ export default function PayArrivalPrompt({ paydayDate, expectedAmountCents }: Pa
   return (
     <Paper
       component="section"
-      aria-labelledby="pay-arrival-title"
+      // The labelling h2 only exists in the question state; in the success state the status
+      // message carries its own role="status"/aria-live, so drop the now-absent reference.
+      aria-labelledby={done ? undefined : "pay-arrival-title"}
       variant="outlined"
       sx={{ p: { xs: 2.5, sm: 3 }, borderRadius: 2, bgcolor: "action.hover" }}
     >
