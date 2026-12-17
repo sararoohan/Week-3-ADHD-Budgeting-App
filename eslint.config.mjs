@@ -14,6 +14,11 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated coverage report (gitignored); not ours to lint.
     "coverage/**",
+    // Generated Playwright output (gitignored); not ours to lint.
+    "test-results/**",
+    "playwright-report/**",
+    "blob-report/**",
+    "playwright/.cache/**",
   ]),
 
   // Guards that keep the money/domain module pure and deterministic. The whole

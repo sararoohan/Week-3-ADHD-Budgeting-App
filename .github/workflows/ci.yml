@@ -56,3 +56,67 @@ jobs:
       #    on in CI). A green build means it type-checks and compiles.
       - name: Build
         run: npm run build
+
+  # The RUNTIME quality gate — Playwright drives a real browser and axe checks WCAG
+  # 2.2 AA on the shipped screens, on a phone profile first and a desktop profile
+  # (tickets T-9 Setup and T-11 Setup; ADR-0024 → ADR-0029). This is a SEPARATE job so
+  # the lean lint/test/build job above stays fast and this can run in parallel.
+  #
+  # Scope note: only the UNAUTHENTICATED screens (landing `/`, `/login`) are exercised
+  # here, because sign-in is Google-OAuth (ADR-0008) and can't be automated
+  # non-interactively in CI. The signed-in screens (setup, dashboard, settings) are
+  # checked locally against a saved session (see README "First run"); their specs skip
+  # themselves when no session is present, so this job stays honestly green.
+  #
+  # Requires two repo secrets — the BROWSER-PUBLIC Supabase values (the same ones the
+  # app already ships to the client, safe to store as secrets):
+  #   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
+  # Without them the app's auth middleware can't boot. (Add under Settings → Secrets and
+  # variables → Actions.)
+  e2e:
+    name: E2E & accessibility (Playwright + axe)
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Install just the Chromium browser Playwright drives (plus its OS libs).
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # Build once; the Playwright config starts the production server (`next start`)
+      # against this build in CI (realistic behavior, not the dev server).
+      #
+      # Deferred CI-tuning (post-launch, non-blocking): this rebuilds what the
+      # lint/test/build job already built, and the Playwright browser re-downloads each
+      # run. A later pass can share the build as an artifact and cache
+      # ~/.cache/ms-playwright to shave minutes. Left out now to keep this PR lean.
+      - name: Build
+        run: npm run build
+
+      # Run the harness. Public specs run; authed specs skip (no saved session in CI);
+      # the interactive auth-setup is guarded off unless PLAYWRIGHT_AUTH_SETUP is set.
+      - name: Playwright + axe
+        run: npm run test:e2e
+
+      # Keep the HTML report when something fails, so a red check is debuggable.
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore

@@ -19,6 +19,34 @@ case study), not just the final state.
 
 ## Decisions (newest first)
 
+### 2026-12-17 — Stand up the Playwright + axe runtime harness now; keep the full BDD suite as post-launch work
+- **Category:** process / quality / scope
+- **Decision:** With five real screens shipped, **execute ADR-0024's trigger** and stand up the
+  runtime test harness in Phase 1: Playwright (phone-first + desktop) + axe, with a **light axe scan
+  and a happy-path smoke per screen**, wired into CI for the unauthenticated screens. Deliberately
+  **scoped out:** converting each ticket's BDD/Gherkin into a full e2e suite (left as the owner's
+  post-launch homework) and **Lighthouse / T-10** speed gates (still deferred). Pulled **T-9 Setup**
+  and **T-11 Setup** into Phase 1; the Phase-3 "Check" halves stay on their phase gate. Recorded as
+  the complementary **[ADR-0029](adr/0029-stand-up-runtime-quality-gates-phase-1.md)** (references
+  ADR-0024, does not supersede it).
+- **Why:** ADR-0024 always planned for these gates to come online "when there are real screens to
+  check" — that condition is now met, so this is executing policy, not reversing it. Building the full
+  BDD suite now would over-commit Phase 1 to an open-ended, screen-by-screen effort and delay the
+  infrastructure everything else depends on; a light baseline gives every PR a real accessibility net
+  without that cost. The scope boundary is deliberate scope-discernment: *truly necessary to stand up
+  the harness and protect accessibility now?* — yes; *the full scenario suite?* — valuable, but owner
+  work for after launch. CI covers the unauthenticated screens; the signed-in ones were intended to
+  run locally against a one-time sign-in — honest about what each gate can and can't measure.
+- **Update (during rollout, 2026-12-17):** Google refuses OAuth sign-in inside an
+  automation-controlled browser, so even a one-time *manual* Playwright sign-in is rejected ("this
+  browser or app may not be secure"). The signed-in screens therefore **can't be auto-scanned via
+  Google at all** — their specs skip and their accessibility stays a **manual** check (as FR-7 / FR-37
+  already did). Automating them is **deferred** to a follow-up that mints a **test-only, non-Google
+  Supabase session** (a seeded test user used only by the harness; the app's Google-only sign-in stays
+  as ADR-0008 decided — we are *not* adding email login to the product). Chose this (option A) over
+  building the session path now to keep this change in the light-harness scope; the follow-up is to be
+  ticketed and recorded as its own ADR when built.
+
 ### 2026-12-14 — FR-10 split: ship "add a purchase" now (FR-10a), defer category to FR-10b
 - **Category:** product / scope
 - **Decision:** Build **FR-10a (Add a purchase)** with amount (required), date (defaults to today),

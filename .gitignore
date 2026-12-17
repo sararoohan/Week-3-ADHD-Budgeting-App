@@ -13,6 +13,14 @@
 # testing
 /coverage
 
+# playwright (runtime e2e + axe harness)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+# the saved signed-in Google session — a real login, NEVER commit it
+/playwright/.auth/
+
 # next.js
 /.next/
 /out/
