@@ -115,6 +115,11 @@ a one-off (gift, sale, transfer). The distinction is scheduled vs one-off — th
 | deposit_date | date | Yes (default today) | When it landed. |
 | created_at / updated_at | timestamptz | Yes / No | Standard timestamps. |
 
+**Constraint:** a partial `UNIQUE (schedule_id, deposit_date) WHERE schedule_id IS NOT NULL` — a
+scheduled payday is recorded at most once, so a concurrent "Did your pay arrive?" confirm can't
+count the same paycheck twice (FR-7, ADR-0028). One-off deposits (`schedule_id` NULL) are excluded,
+so several can still share a day.
+
 **Who can see / change it?** Only the owner.
 
 ---

@@ -219,3 +219,27 @@ export function nextPayday(
   }
   return null;
 }
+
+/**
+ * The most recent scheduled occurrence on or BEFORE `asOfDate` — the mirror of `nextPayday`,
+ * looking backward instead of forward. This is the payday the FR-7 "Did your pay arrive?"
+ * question is about (ADR-0028): a payday that has come but whose pay may not be recorded yet.
+ * Returns null when the schedule's first occurrence is still in the future, when there is no
+ * schedule, or for a `one_time` schedule (only a recurring deposit sets a payday, ADR-0020).
+ */
+export function mostRecentPaydayOnOrBefore(
+  schedule: RecurringSchedule | null,
+  asOfDate: CalendarDate,
+): CalendarDate | null {
+  if (!schedule || schedule.frequency === "one_time") return null;
+  let mostRecent: CalendarDate | null = null;
+  let count = 0;
+  for (const occ of occurrenceSeq(schedule)) {
+    count += 1;
+    if (count > SAFETY_CAP) break;
+    // Occurrences ascend: once we pass asOf, the last one we kept is the answer.
+    if (compareCalendarDates(occ, asOfDate) > 0) break;
+    mostRecent = occ;
+  }
+  return mostRecent;
+}
