@@ -126,4 +126,5 @@ vars), 0013 (safe-to-spend formula), 0014 (record refunds as money-back), 0019 (
 delete / undo), 0020 (money in), 0022 (database schema & migrations), 0023 (grant table
 privileges to app roles), 0024 (phased quality gates), 0025 (create profile on sign-up), 0026 (default branch → staging
 for Dependabot), 0027 (calendar date math in the money module), 0028 (detect "waiting for pay"
-from the deposit rows).
+from the deposit rows), 0029 (stand up the runtime quality gates — Playwright + axe — in Phase 1,
+executing ADR-0024's trigger).
