@@ -8,6 +8,7 @@
 import { redirect } from "next/navigation";
 import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
+import SettingsIcon from "@mui/icons-material/Settings";
 import { createClient } from "@/lib/supabase/server";
 import { loadSafeToSpendInput, loadBillNamesById } from "@/data/safe-to-spend";
 import { loadPendingPayArrival } from "@/data/pay-arrival";
@@ -80,11 +81,21 @@ export default async function DashboardPage() {
           }}
         >
           <Typography color="text.secondary">{firstName ? `Hi, ${firstName}` : "Hi"}</Typography>
-          <form action={signOut}>
-            <Button type="submit" size="small" color="inherit" startIcon={<LogoutIcon />}>
-              Sign out
+          <Stack direction="row" sx={{ alignItems: "center" }}>
+            <Button
+              href="/settings"
+              size="small"
+              color="inherit"
+              startIcon={<SettingsIcon />}
+            >
+              Settings
             </Button>
-          </form>
+            <form action={signOut}>
+              <Button type="submit" size="small" color="inherit" startIcon={<LogoutIcon />}>
+                Sign out
+              </Button>
+            </form>
+          </Stack>
         </Stack>
 
         <SafeToSpendView
