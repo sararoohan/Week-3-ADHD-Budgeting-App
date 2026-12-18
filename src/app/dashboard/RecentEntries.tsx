@@ -6,16 +6,16 @@
 // dashboard's one main action stays "Add a purchase"). When more exist, a "See all" link points to
 // the full Purchases page (FR-40, a placeholder for now).
 //
-// Edit opens a small dialog pre-filled with the entry's current values; the date stays editable,
-// and the dialog carries its own Delete so you can remove an entry you opened to edit. Delete —
-// from the row or the dialog — asks for a quick, specific confirmation first (chosen over undo-only
-// because our audience is easily distracted and our Undo is transient — ADR-0019; a mis-tapped,
-// unnoticed delete would otherwise be effectively unrecoverable). After deleting, an Undo Snackbar
-// is still offered as a second safety net — the same confirm-with-Undo feel as adding a purchase.
+// Edit opens a small dialog pre-filled with the entry's current values; the date stays editable.
+// Delete lives on the list row (one tap, right next to the entry) and asks for a quick, specific
+// confirmation first (chosen over undo-only because our audience is easily distracted and our Undo
+// is transient — ADR-0019; a mis-tapped, unnoticed delete would otherwise be effectively
+// unrecoverable). After deleting, an Undo Snackbar is still offered as a second safety net — the
+// same confirm-with-Undo feel as adding a purchase.
 // Dollars are parsed to whole cents here for a snappy feel, but every server action re-validates
 // before it writes (see ./actions.ts and ./add-purchase.ts).
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -82,6 +82,18 @@ export default function RecentEntries({
 
   const [toast, setToast] = useState<Toast | null>(null);
   const [undoing, setUndoing] = useState(false);
+  const undoButtonRef = useRef<HTMLButtonElement>(null);
+
+  // After a delete, the row that held keyboard focus is gone. Move focus to the Undo button so a
+  // keyboard/screen-reader user can reach it without tabbing from the top — and because MUI pauses
+  // the Snackbar auto-hide while it has focus, this also gives them effectively unlimited time to
+  // undo (a11y: 2.4.3 Focus Order, 2.2.1 Timing). Runs only for the "deleted" toast, which is the
+  // only variant that renders an Undo action.
+  useEffect(() => {
+    if (toast?.kind === "deleted") {
+      undoButtonRef.current?.focus();
+    }
+  }, [toast]);
 
   function openEdit(entry: RecentEntry) {
     setError(null);
@@ -229,8 +241,8 @@ export default function RecentEntries({
         </Box>
       )}
 
-      {/* Edit dialog — pre-filled with the entry's current values; the date stays editable. It also
-          carries Delete (bottom-left, low-emphasis, red) so you can remove an entry you opened. */}
+      {/* Edit dialog — pre-filled with the entry's current values; the date stays editable.
+          Single-purpose (Cancel/Save); deleting lives on the list row, not here. */}
       <Dialog
         open={editing !== null}
         onClose={closeEdit}
@@ -329,7 +341,7 @@ export default function RecentEntries({
           it's there to act on, and MUI pauses the auto-hide timer on hover/focus. */}
       <Snackbar
         open={toast !== null}
-        autoHideDuration={6000}
+        autoHideDuration={10000}
         onClose={(_, reason) => {
           if (reason === "clickaway") return;
           setToast(null);
@@ -352,10 +364,22 @@ export default function RecentEntries({
           )
         }
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        slotProps={{ content: { role: "status", "aria-live": "polite" } }}
+        slotProps={{
+          content: {
+            // Errors interrupt (assertive); success/undo stay polite so they don't talk over the user.
+            role: toast?.kind === "error" ? "alert" : "status",
+            "aria-live": toast?.kind === "error" ? "assertive" : "polite",
+          },
+        }}
         action={
           toast?.kind === "deleted" ? (
-            <Button color="secondary" size="small" onClick={handleUndo} disabled={undoing}>
+            <Button
+              ref={undoButtonRef}
+              color="secondary"
+              size="small"
+              onClick={handleUndo}
+              disabled={undoing}
+            >
               {undoing ? "Undoing…" : "Undo"}
             </Button>
           ) : undefined
