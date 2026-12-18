@@ -19,6 +19,32 @@ case study), not just the final state.
 
 ## Decisions (newest first)
 
+### 2026-12-17 — Reminders confirmed in MVP #1 (Phase 2), not deferred to MMP
+- **Category:** strategy / scope (clarification)
+- **Decision:** Bill **reminders (email + in-app)** stay **in MVP #1** as **Must**, sequenced in
+  **Phase 2 ("Make it usable")** behind the Phase-1 core loop — they are *not* moved to MMP. A
+  backlog-review question asked whether the reminders cards had already been deferred; the record
+  (docs/mvp1-scope.md + the Epic 4 cards: T-5, FR-15a, FR-15b, FR-16) shows they had not.
+- **Why:** "the app does the remembering for you" is the signature ADHD differentiator (vision +
+  design-guideline #2), so it stays in the product definition. What *was* deferred earlier is only
+  the **push/SMS** reminder channels and **add-to-calendar** (FR-33, a Could) — MVP #1 is email +
+  in-app. Keeping reminders as Phase 2 means the Phase-1 core loop (setup → safe-to-spend →
+  purchases → see bills & due dates) ships first; reminders may simply not be reached during the
+  class without any change to scope — a **schedule** fact, deliberately kept distinct from an **MMP**
+  demotion.
+
+### 2026-12-17 — T-13 status reconciled to its 2026-12-13 deferral (board had lagged)
+- **Category:** process / backlog hygiene
+- **Decision:** Moved the **T-13** card (formal Terms + Privacy Policy drafts) from **Ready to
+  Implement → Backlog** and **Priority Must → Could**, matching the 2026-12-13 deferral already
+  recorded on the card. T-13 now tracks only the deferred formal-drafts work (parked for
+  MMP / post-class); the kept MVP slice — the one-line *"not financial advice / test version /
+  made-up numbers"* notice — remains shipped in **FR-1 (Done)**.
+- **Why:** The 2026-12-13 right-sizing deferred the formal drafts but left the card sitting in
+  Ready to Implement, so the board implied queued work that was actually deferred. Reconciling the
+  status (rather than deleting the card) keeps the deferred work visible and accounted for if the
+  project continues past the class — defer, never silently drop.
+
 ### 2026-12-17 — Stand up the Playwright + axe runtime harness now; keep the full BDD suite as post-launch work
 - **Category:** process / quality / scope
 - **Decision:** With five real screens shipped, **execute ADR-0024's trigger** and stand up the
