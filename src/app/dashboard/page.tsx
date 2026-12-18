@@ -12,11 +12,13 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import { createClient } from "@/lib/supabase/server";
 import { loadSafeToSpendInput, loadBillNamesById } from "@/data/safe-to-spend";
 import { loadPendingPayArrival } from "@/data/pay-arrival";
+import { loadRecentEntries } from "@/data/recent-entries";
 import { computeSafeToSpend } from "@/domain/money";
 import { dashboardHeadline } from "./headline";
 import { SafeToSpendView } from "./SafeToSpendView";
 import PayArrivalPrompt from "./PayArrivalPrompt";
 import AddPurchase from "./AddPurchase";
+import RecentEntries from "./RecentEntries";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -43,11 +45,14 @@ export default async function DashboardPage() {
   // check don't depend on the safe-to-spend result, so load them alongside it rather than in a
   // waterfall. We reuse `input.asOfDate` for the pay-arrival check so it doesn't re-load the profile.
   const input = await loadSafeToSpendInput(supabase);
-  const [billNames, pendingPay] = await Promise.all([
+  const [billNames, pendingPay, recentEntries] = await Promise.all([
     loadBillNamesById(supabase),
     // FR-7: is a payday waiting for its pay to be recorded? If so, the dashboard shows one calm
     // "Did your pay arrive?" next step (ADR-0028). Null when pay is recorded or no payday has arrived.
     loadPendingPayArrival(supabase, input.asOfDate),
+    // FR-34 / FR-35: the short peek of recent purchases to edit or delete from (plus whether
+    // there are more, so we can offer a "See all" link to the full Purchases page — FR-40).
+    loadRecentEntries(supabase),
   ]);
   const result = computeSafeToSpend(input);
   const headline = dashboardHeadline(result);
@@ -123,6 +128,14 @@ export default async function DashboardPage() {
         <Box sx={{ mt: { xs: 4, sm: 5 } }}>
           <AddPurchase />
         </Box>
+
+        {/* FR-34 / FR-35: edit or delete a recent purchase. Only shown once there's something to
+            act on, so the screen stays calm for a brand-new user. */}
+        {recentEntries.entries.length > 0 && (
+          <Box sx={{ mt: { xs: 4, sm: 5 } }}>
+            <RecentEntries entries={recentEntries.entries} hasMore={recentEntries.hasMore} />
+          </Box>
+        )}
       </Box>
     </Container>
   );
