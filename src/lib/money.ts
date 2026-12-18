@@ -42,3 +42,13 @@ export function formatCents(cents: number): string {
     currency: "USD",
   }).format(cents / 100);
 }
+
+/**
+ * Whole cents to a plain, editable dollar string, e.g. 1250 → "12.50" (no "$", no commas).
+ * Used to pre-fill an amount field when editing an entry (FR-34), so `dollarsToCents` can parse
+ * it straight back. Always two decimal places. The input is whole cents (ADR-0009), so this is an
+ * exact decimal shift, never floating-point rounding, for any amount the app allows.
+ */
+export function centsToInputValue(cents: number): string {
+  return (cents / 100).toFixed(2);
+}

@@ -11,6 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 import { validatePurchase, type PurchaseDraft } from "./add-purchase";
 import { validateConfirmedAmount } from "./confirm-pay";
 import { loadPendingPayArrival } from "@/data/pay-arrival";
+import { isValidAmountCents } from "@/domain/money";
+import { isValidIsoDate } from "@/lib/dates";
 
 export type AddPurchaseResult = { ok: true; id: string } | { ok: false; error: string };
 
@@ -73,6 +75,176 @@ export async function undoPurchase(id: string): Promise<{ ok: boolean }> {
     .eq("id", id)
     .eq("user_id", user.id)
     .eq("type", "purchase"); // only ever undo a purchase, never a refund or other entry kind
+  if (error) return { ok: false };
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export type EditPurchaseResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Edit an existing purchase (FR-34): overwrite its amount, date and note in place (ADR-0019 — no
+ * history, no undo-edit). The browser sends the new values; they are re-validated here with the
+ * SAME rules as adding one (validatePurchase), since the editable fields are identical. The update
+ * is scoped to the signed-in owner by both RLS and an explicit user_id filter on the
+ * server-verified id, so a user can only ever change their own entry (AC3). Category is out of
+ * scope — it is deferred with FR-10b (no category is captured anywhere yet; decision log
+ * 2026-12-17). On success we revalidate the dashboard so safe-to-spend reflects the edit at once
+ * (AC2). A failed save writes nothing and returns a friendly message so the caller can keep the
+ * user's changes on screen with Try again (AC4).
+ */
+export async function editPurchase(
+  id: string,
+  draft: PurchaseDraft,
+): Promise<EditPurchaseResult> {
+  if (typeof id !== "string" || id.trim() === "") {
+    return { ok: false, error: "We couldn't find that entry. Please refresh and try again." };
+  }
+  const check = validatePurchase(draft);
+  if (!check.ok) return { ok: false, error: check.error };
+  const { amountCents, entryDate, note } = check.value;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return { ok: false, error: "Your session ended. Please sign in again." };
+  }
+
+  const { data, error } = await supabase
+    .from("spending_entries")
+    .update({ amount_cents: amountCents, entry_date: entryDate, note })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("type", "purchase") // only purchases are editable from this surface
+    .select("id")
+    .single();
+  if (error || !data) {
+    return { ok: false, error: "We couldn't save that change. Nothing was lost — please try again." };
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+/** A deleted entry, held so the client can offer Undo and restore it exactly (FR-35, ADR-0019). */
+export type DeletedEntry = {
+  id: string;
+  amountCents: number;
+  entryDate: string;
+  note: string | null;
+  createdAt: string;
+};
+
+export type DeleteEntryResult =
+  | { ok: true; entry: DeletedEntry }
+  | { ok: false; error: string };
+
+/**
+ * Delete a purchase (FR-35): a hard delete (ADR-0019 — no tombstone), scoped to the owner. We
+ * first read the row back so the caller can hold it in memory and offer Undo, then delete it, then
+ * return the captured entry. Both reads and the delete are owner-scoped by RLS and an explicit
+ * user_id filter on the server-verified id (AC4). Safe-to-spend recomputes on the next load via
+ * the revalidate (AC3).
+ *
+ * Linked refunds: ADR-0019 says deleting a purchase that has linked refunds warns and cascades
+ * (the FK is ON DELETE CASCADE) and Undo restores the set together. Refunds have no creation UI
+ * yet (FR-36), so a linked refund cannot exist in MVP #1 — this path handles the single purchase.
+ * When refunds ship, revisit here to capture and restore the cascaded set and add the warning.
+ */
+export async function deleteEntry(id: string): Promise<DeleteEntryResult> {
+  if (typeof id !== "string" || id.trim() === "") {
+    return { ok: false, error: "We couldn't find that entry. Please refresh and try again." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return { ok: false, error: "Your session ended. Please sign in again." };
+  }
+
+  // Capture the full row first, so Undo can re-insert it exactly (original id and created_at —
+  // ADR-0019). Owner-scoped, so one user can never read another's entry.
+  const { data: row, error: readError } = await supabase
+    .from("spending_entries")
+    .select("id, amount_cents, entry_date, note, created_at")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("type", "purchase")
+    .single();
+  if (readError || !row) {
+    return { ok: false, error: "We couldn't remove that. Nothing was lost — please try again." };
+  }
+
+  const { error: deleteError } = await supabase
+    .from("spending_entries")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("type", "purchase");
+  if (deleteError) {
+    return { ok: false, error: "We couldn't remove that. Nothing was lost — please try again." };
+  }
+
+  revalidatePath("/dashboard");
+  return {
+    ok: true,
+    entry: {
+      id: row.id as string,
+      amountCents: row.amount_cents as number,
+      entryDate: row.entry_date as string,
+      note: (row.note as string | null) ?? null,
+      createdAt: row.created_at as string,
+    },
+  };
+}
+
+/**
+ * Restore a just-deleted purchase (FR-35 Undo). Re-inserts the entry with its ORIGINAL id and
+ * created_at (ADR-0019), so any future reference to it (a refund link) and its ordering survive.
+ * The values came from the user's own row moments ago, but we re-validate defensively on the
+ * server anyway (TA-5) and set the owner from the server-verified session — never a browser id.
+ */
+export async function restoreEntry(entry: DeletedEntry): Promise<{ ok: boolean }> {
+  if (
+    !entry ||
+    typeof entry.id !== "string" ||
+    entry.id.trim() === "" ||
+    !isValidAmountCents(entry.amountCents) ||
+    !isValidIsoDate(entry.entryDate)
+  ) {
+    return { ok: false };
+  }
+  const note =
+    typeof entry.note === "string" && entry.note.trim() !== "" ? entry.note : null;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) return { ok: false };
+
+  const insertRow: Record<string, unknown> = {
+    id: entry.id,
+    user_id: user.id,
+    amount_cents: entry.amountCents,
+    entry_date: entry.entryDate,
+    type: "purchase",
+    note,
+  };
+  // Preserve original ordering when we have a valid timestamp; otherwise let the DB default it.
+  if (typeof entry.createdAt === "string" && !Number.isNaN(Date.parse(entry.createdAt))) {
+    insertRow.created_at = entry.createdAt;
+  }
+
+  const { error } = await supabase.from("spending_entries").insert(insertRow);
   if (error) return { ok: false };
 
   revalidatePath("/dashboard");
